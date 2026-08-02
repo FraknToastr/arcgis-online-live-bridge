@@ -121,89 +121,150 @@
       .replace(/=+$/, "");
   }
 
-  async function startSignIn() {
+  async function prepareSignIn() {
     try {
       if (!window.isSecureContext || window.location.protocol !== "https:") {
         throw new Error("OAuth requires this lab to run from its deployed HTTPS GitHub Pages address.");
       }
       validatedContext();
+
       const verifier = randomString(72);
       const challenge = await pkceChallenge(verifier);
       const state = randomString(48);
-      const redirectUri = appBaseUrl();
       const transaction = {
         verifier,
         state,
-        redirectUri,
-        returnUrl: window.location.href,
+        clientId: config.clientId,
+        portalUrl: config.portalUrl,
+        redirectUri: config.oauthRedirectUri,
         createdAt: Date.now()
       };
-      sessionStorage.setItem(TX_KEY, JSON.stringify(transaction));
+
+      localStorage.setItem(TX_KEY, JSON.stringify(transaction));
+
       const query = new URLSearchParams({
         client_id: config.clientId,
         response_type: "code",
-        redirect_uri: redirectUri,
+        redirect_uri: config.oauthRedirectUri,
         state,
         code_challenge: challenge,
         code_challenge_method: "S256"
       });
-      window.location.assign(`${config.portalUrl}/sharing/rest/oauth2/authorize?${query}`);
+
+      const signInUrl = `${config.portalUrl}/sharing/rest/oauth2/authorize?${query}`;
+      const link = $("openSignInLink");
+      link.href = signInUrl;
+      link.classList.remove("hidden");
+      $("authorizationResult").value = "";
+      setStatus(
+        "authStatus",
+        "Sign-in prepared. Open ArcGIS sign-in in the new tab, then paste the approval-page URL or authorization code here.",
+        "info"
+      );
     } catch (error) {
       setStatus("authStatus", error.message, "bad");
     }
   }
 
-  async function completeSignInIfPresent() {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-    const returnedState = params.get("state");
-    const oauthError = params.get("error");
-
-    if (oauthError) {
-      setStatus("authStatus", `ArcGIS sign-in returned an error: ${params.get("error_description") || oauthError}`, "bad");
-      return;
-    }
-    if (!code) return;
-
-    const tx = JSON.parse(sessionStorage.getItem(TX_KEY) || "null");
-    if (!tx) throw new Error("No matching OAuth transaction exists in this browser session.");
-    if (Date.now() - Number(tx.createdAt || 0) > 15 * 60 * 1000) throw new Error("The OAuth transaction expired. Start sign-in again.");
-    if (!returnedState || returnedState !== tx.state) throw new Error("The OAuth state did not match the prepared transaction.");
-
-    const body = new URLSearchParams({
-      client_id: config.clientId,
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: tx.redirectUri,
-      code_verifier: tx.verifier,
-      f: "json"
-    });
-
-    const response = await fetch(`${config.portalUrl}/sharing/rest/oauth2/token`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-      body,
-      cache: "no-store"
-    });
-    const data = await response.json();
-    if (!response.ok || data.error || !data.access_token) {
-      throw new Error(data.error?.error_description || data.error?.message || `Token exchange failed with HTTP ${response.status}.`);
+  function extractAuthorizationResult(rawValue) {
+    const raw = String(rawValue || "").trim();
+    if (!raw) {
+      throw new Error("Paste the ArcGIS approval-page URL or authorization code.");
     }
 
-    token = {
-      accessToken: data.access_token,
-      username: data.username || "",
-      expiresAt: Date.now() + Number(data.expires_in || 0) * 1000
-    };
-    sessionStorage.setItem(TOKEN_KEY, JSON.stringify(token));
-    sessionStorage.removeItem(TX_KEY);
-    history.replaceState({}, "", tx.returnUrl);
-    context = readIncomingContext();
+    let code = "";
+    let returnedState = "";
+
+    try {
+      const url = new URL(raw);
+      code = url.searchParams.get("code") || "";
+      returnedState = url.searchParams.get("state") || "";
+    } catch {
+      const codeMatch = raw.match(/(?:^|[?&#\s])code=([^&#\s]+)/i);
+      const stateMatch = raw.match(/(?:^|[?&#\s])state=([^&#\s]+)/i);
+      code = codeMatch ? decodeURIComponent(codeMatch[1]) : raw;
+      returnedState = stateMatch ? decodeURIComponent(stateMatch[1]) : "";
+    }
+
+    code = String(code || "").trim();
+    if (!code) {
+      throw new Error("No authorization code was found.");
+    }
+
+    return { code, returnedState };
+  }
+
+  async function completeSignIn() {
+    try {
+      const tx = JSON.parse(localStorage.getItem(TX_KEY) || "null");
+      if (!tx) {
+        throw new Error("No prepared PKCE transaction exists. Start with step 1.");
+      }
+      if (Date.now() - Number(tx.createdAt || 0) > 15 * 60 * 1000) {
+        localStorage.removeItem(TX_KEY);
+        throw new Error("The prepared sign-in is more than 15 minutes old. Prepare a new sign-in.");
+      }
+
+      const { code, returnedState } = extractAuthorizationResult(
+        $("authorizationResult").value
+      );
+
+      if (returnedState && returnedState !== tx.state) {
+        throw new Error("The returned OAuth state does not match the prepared transaction.");
+      }
+
+      const body = new URLSearchParams({
+        client_id: tx.clientId,
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: tx.redirectUri,
+        code_verifier: tx.verifier,
+        f: "json"
+      });
+
+      const response = await fetch(`${tx.portalUrl}/sharing/rest/oauth2/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body,
+        cache: "no-store"
+      });
+
+      const data = await response.json();
+      if (!response.ok || data.error || !data.access_token) {
+        throw new Error(
+          data.error?.error_description ||
+          data.error?.message ||
+          `Token exchange failed with HTTP ${response.status}.`
+        );
+      }
+
+      token = {
+        accessToken: data.access_token,
+        username: data.username || "",
+        expiresAt: Date.now() + Number(data.expires_in || 0) * 1000
+      };
+
+      sessionStorage.setItem(TOKEN_KEY, JSON.stringify(token));
+      localStorage.removeItem(TX_KEY);
+      $("authorizationResult").value = "";
+      $("openSignInLink").classList.add("hidden");
+      renderAuth();
+      setStatus(
+        "authStatus",
+        `Authenticated as ${token.username || "ArcGIS user"}.`,
+        "good"
+      );
+    } catch (error) {
+      setStatus("authStatus", `Sign-in failed: ${error.message}`, "bad");
+    }
   }
 
   function signOut() {
     token = null;
     sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TX_KEY);
+    $("authorizationResult").value = "";
+    $("openSignInLink").classList.add("hidden");
     renderAuth();
     setStatus("writeStatus", "Session token removed. No ArcGIS records were changed.", "info");
   }
@@ -380,7 +441,7 @@
   function renderContext() {
     $("buildLabel").textContent = config.build;
     $("currentPage").textContent = window.location.href;
-    $("redirectUri").textContent = appBaseUrl();
+    $("redirectUri").textContent = config.oauthRedirectUri;
     $("clientId").textContent = config.clientId;
 
     try {
@@ -402,14 +463,10 @@
   }
 
   async function initialise() {
-    try {
-      await completeSignInIfPresent();
-    } catch (error) {
-      setStatus("authStatus", `Sign-in completion failed: ${error.message}`, "bad");
-    }
     renderContext();
     renderAuth();
-    $("signInButton").addEventListener("click", startSignIn);
+    $("prepareSignInButton").addEventListener("click", prepareSignIn);
+    $("completeSignInButton").addEventListener("click", completeSignIn);
     $("signOutButton").addEventListener("click", signOut);
     $("readButton").addEventListener("click", readCurrentState);
     $("writeButton").addEventListener("click", writeReturnMessage);

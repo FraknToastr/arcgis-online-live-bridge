@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>ArcGIS Online Live Bridge — Lab 01</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.0">
+  <link rel="stylesheet" href="styles.css?v=1.0.2">
 </head>
 <body>
   <main class="shell">
@@ -40,8 +40,15 @@
 
     <section class="card">
       <h2>3. ArcGIS sign-in</h2>
+      <p class="note">This lab uses the proven out-of-band approval-code workflow. Prepare the PKCE transaction, open ArcGIS sign-in in a new tab, then paste the approval-page URL or authorization code below.</p>
       <div class="actions">
-        <button id="signInButton" type="button">Sign in to ArcGIS Online</button>
+        <button id="prepareSignInButton" type="button">1. Prepare sign-in</button>
+        <a id="openSignInLink" class="button-link hidden" href="#" target="_blank" rel="noopener noreferrer">2. Open ArcGIS sign-in</a>
+      </div>
+      <label for="authorizationResult">Authorization result</label>
+      <textarea id="authorizationResult" rows="3" spellcheck="false" placeholder="Paste the ArcGIS approval-page URL or authorization code."></textarea>
+      <div class="actions">
+        <button id="completeSignInButton" type="button">3. Complete sign-in</button>
         <button id="signOutButton" type="button" class="secondary">Forget session token</button>
       </div>
       <div id="authStatus" class="status info">Not signed in.</div>
@@ -76,7 +83,7 @@
     </section>
   </main>
 
-  <script src="config.js?v=1.0.0"></script>
-  <script src="app.js?v=1.0.0"></script>
+  <script src="config.js?v=1.0.2"></script>
+  <script src="app.js?v=1.0.2"></script>
 </body>
 </html>

@@ -126,3 +126,16 @@ pre {
   textarea { background: #0d1a26; color: #fff; border-color: #536273; }
   .note, .counter { color: #b4c0cd; }
 }
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #187a42;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.button-link:hover { text-decoration: underline; }
+.hidden { display: none !important; }

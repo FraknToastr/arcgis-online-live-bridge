@@ -1,0 +1,106 @@
+/*
+A - ArcGIS Online bidirectional live bridge
+
+Sends the selected feature's popup text to the combined external app and
+reads the feature_state message written back by that app.
+*/
+
+var APP_URL = "https://frakntoastr.github.io/arcgis-online-live-bridge/";
+var PORTAL_URL = "https://www.arcgis.com";
+var BRIDGE_TABLE_ITEM_ID = "026b2c9779bc40a2b054f49f75ade468";
+var BRIDGE_TABLE_ID = 0;
+var SOURCE_SERVICE_URL = "https://services.arcgis.com/BzylpWnjWP0tW4nL/arcgis/rest/services/City_Plan_Shape_Private/FeatureServer/0";
+var SOURCE_MESSAGE_FIELD = "scroller_message";
+var SOURCE_LAYER_KEY = "City_Plan_Shape_Private";
+var SOURCE_KEY_FIELD = "bridge_key";
+
+Expects($feature, "*");
+
+function HtmlEncode(value) {
+    var output = Text(DefaultValue(value, ""));
+    output = Replace(output, "&", "&amp;");
+    output = Replace(output, "<", "&lt;");
+    output = Replace(output, ">", "&gt;");
+    output = Replace(output, '"', "&quot;");
+    output = Replace(output, "'", "&#39;");
+    return output;
+}
+
+function CleanGuid(value) {
+    var output = Upper(Trim(Text(DefaultValue(value, ""))));
+    output = Replace(output, "{", "");
+    output = Replace(output, "}", "");
+    return output;
+}
+
+var featureSchema = Schema($feature);
+var oidField = DefaultValue(featureSchema.objectIdField, "OBJECTID");
+var oidValue = IIf(HasValue($feature, oidField), $feature[oidField], null);
+var keyField = SOURCE_KEY_FIELD;
+var keyValue = "";
+
+if (HasValue($feature, SOURCE_KEY_FIELD)) {
+    keyValue = CleanGuid($feature[SOURCE_KEY_FIELD]);
+} else if (HasValue($feature, "GlobalID")) {
+    keyField = "GlobalID";
+    keyValue = CleanGuid($feature.GlobalID);
+} else if (!IsEmpty(oidValue)) {
+    keyField = oidField;
+    keyValue = Text(oidValue);
+}
+
+if (IsEmpty(keyValue)) {
+    return { type: "text", text: "<div style='padding:12px;border-left:6px solid #b42318;background:#fff1f0'><b>Live Bridge cannot start.</b><br>No stable feature key is available.</div>" };
+}
+
+var popupText = IIf(HasValue($feature, SOURCE_MESSAGE_FIELD), Text($feature[SOURCE_MESSAGE_FIELD]), "");
+var stateId = SOURCE_LAYER_KEY + "|" + keyValue;
+
+var bridge = FeatureSetByPortalItem(
+    Portal(PORTAL_URL),
+    BRIDGE_TABLE_ITEM_ID,
+    BRIDGE_TABLE_ID,
+    ["record_type", "state_id", "message", "message_version", "updated_at", "updated_by"],
+    false
+);
+var rows = Filter(bridge, "record_type = 'feature_state' AND state_id = @stateId");
+var rowCount = Count(rows);
+var returnMessage = "No return message has been written for this feature yet.";
+var tone = "#795300";
+var background = "#fff3d9";
+
+if (rowCount == 1) {
+    returnMessage = DefaultValue(First(rows).message, "");
+    tone = "#176337";
+    background = "#e6f6ec";
+} else if (rowCount > 1) {
+    returnMessage = "Duplicate bridge-state rows exist for this feature.";
+    tone = "#9c251f";
+    background = "#fdeceb";
+}
+
+var queryParameters = {
+    portal: PORTAL_URL,
+    sourceLayerKey: SOURCE_LAYER_KEY,
+    sourceKey: keyValue,
+    sourceKeyField: keyField,
+    oid: IIf(IsEmpty(oidValue), "", Text(oidValue)),
+    oidField: oidField,
+    popupText: popupText,
+    sourceField: SOURCE_MESSAGE_FIELD,
+    sourceService: SOURCE_SERVICE_URL,
+    sourceSystem: "ArcGIS Online"
+};
+var externalUrl = APP_URL + "?" + UrlEncode(queryParameters);
+
+var html = "";
+html += "<div style='padding:13px;border-left:6px solid #1769aa;border-radius:10px;background:#eef7fc'>";
+html += "<div style='font-size:17px;font-weight:bold'>" + HtmlEncode(popupText) + "</div>";
+html += "<div style='margin-top:10px'><a href='" + HtmlEncode(externalUrl) + "'>Open the Live Bridge scroller app</a></div>";
+html += "</div>";
+html += "<div style='margin-top:10px;padding:13px;border-left:6px solid " + tone + ";border-radius:10px;background:" + background + "'>";
+html += "<div style='font-size:12px;font-weight:bold'>RETURNED FROM THE EXTERNAL APP</div>";
+html += "<div style='margin-top:7px;font-size:17px;font-weight:bold'>" + HtmlEncode(returnMessage) + "</div>";
+html += "<div style='margin-top:7px;font-size:11px'>Close and reopen the popup to refresh this returned value.</div>";
+html += "</div>";
+return { type: "text", text: html };

@@ -3,87 +3,140 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>ArcGIS Online Live Bridge — Lab 01</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.2">
+  <meta name="color-scheme" content="dark">
+  <title>ArcGIS Pro + ArcGIS Online Live Bridge</title>
+  <link rel="stylesheet" href="styles.css?v=2.0.0">
+  <link rel="stylesheet" href="scroller.css?v=2.0.0">
 </head>
 <body>
-  <main class="shell">
-    <header class="hero">
-      <div class="eyebrow">ARCGIS ONLINE LIVE BRIDGE</div>
-      <h1>Lab 01 — popup to external app and back</h1>
-      <p>This page receives selected-feature text from an ArcGIS Online popup, then writes a verified return message to <code>Popup_Live_Bridge</code>.</p>
-      <div class="build" id="buildLabel"></div>
-    </header>
+  <canvas id="scrollerCanvas"></canvas>
 
-    <section class="card">
-      <h2>1. Deployment check</h2>
-      <dl class="kv">
-        <div><dt>Current page</dt><dd id="currentPage"></dd></div>
-        <div><dt>OAuth redirect URI</dt><dd id="redirectUri"></dd></div>
-        <div><dt>OAuth client ID</dt><dd id="clientId"></dd></div>
-      </dl>
-      <p class="note">The exact OAuth redirect URI shown above must be registered against the ArcGIS Online test application.</p>
+  <header class="controller-banner" aria-live="polite">
+    <div id="controllerHeading">WAITING FOR ARCGIS PRO OR ARCGIS ONLINE</div>
+    <div id="hudChannel" class="controller-channel">CHANNEL DEMO_01</div>
+  </header>
+
+  <div class="scroller-hud">
+    <div class="eyebrow">ARCGIS POPUP LIVE BRIDGE</div>
+    <div id="hudStatus" class="live-status">Waiting for the live table…</div>
+  </div>
+
+  <button id="controlToggle" class="control-toggle" type="button" title="Toggle controls" aria-label="Toggle controls">☰</button>
+
+  <aside id="controlPanel" class="control-panel">
+    <div class="build">COMBINED LIVE BRIDGE — BUILD 2.0.0</div>
+    <h2>Live bridge controls</h2>
+
+    <section class="section">
+      <div id="authHost"></div>
     </section>
 
-    <section class="card">
-      <h2>2. Received from the ArcGIS Online popup</h2>
-      <div id="contextStatus" class="status info">Waiting for popup context.</div>
-      <dl class="kv context-grid">
-        <div><dt>Popup text</dt><dd id="popupText" class="message-box">—</dd></div>
-        <div><dt>Object ID</dt><dd id="objectId">—</dd></div>
-        <div><dt>Feature key field</dt><dd id="featureKeyField">—</dd></div>
-        <div><dt>Feature key</dt><dd id="featureKey">—</dd></div>
-        <div><dt>Bridge state ID</dt><dd id="stateId">—</dd></div>
-      </dl>
-    </section>
-
-    <section class="card">
-      <h2>3. ArcGIS sign-in</h2>
-      <p class="note">This lab uses the proven out-of-band approval-code workflow. Prepare the PKCE transaction, open ArcGIS sign-in in a new tab, then paste the approval-page URL or authorization code below.</p>
-      <div class="actions">
-        <button id="prepareSignInButton" type="button">1. Prepare sign-in</button>
-        <a id="openSignInLink" class="button-link hidden" href="#" target="_blank" rel="noopener noreferrer">2. Open ArcGIS sign-in</a>
+    <section id="onlineBridgeSection" class="section">
+      <h3>ArcGIS Online popup bridge</h3>
+      <div class="panel">
+        <label>Popup message
+          <textarea id="popupBridgeMessage" rows="4" maxlength="2000" placeholder="Open this app from an ArcGIS Online popup, or enter a message here."></textarea>
+        </label>
+        <div class="checkbox-row">
+          <input id="confirmPopupBridge" type="checkbox">
+          <label for="confirmPopupBridge">Publish this message to the scroller and write it back to the selected popup state.</label>
+        </div>
+        <div class="actions">
+          <button id="readPopupBridge" type="button" class="secondary">Read popup state</button>
+          <button id="publishPopupBridge" type="button" class="good" disabled>Publish to scroller and popup</button>
+        </div>
+        <div id="popupBridgeStatus" class="status">Open this page from the ArcGIS Online popup to activate the selected-feature bridge.</div>
       </div>
-      <label for="authorizationResult">Authorization result</label>
-      <textarea id="authorizationResult" rows="3" spellcheck="false" placeholder="Paste the ArcGIS approval-page URL or authorization code."></textarea>
-      <div class="actions">
-        <button id="completeSignInButton" type="button">3. Complete sign-in</button>
-        <button id="signOutButton" type="button" class="secondary">Forget session token</button>
-      </div>
-      <div id="authStatus" class="status info">Not signed in.</div>
     </section>
 
-    <section class="card">
-      <h2>4. Send text back to the popup</h2>
-      <label for="returnMessage">Return message</label>
-      <textarea id="returnMessage" rows="5" maxlength="2000" placeholder="Enter a message that the ArcGIS Online popup should read from the bridge table."></textarea>
-      <div class="counter"><span id="messageCount">0</span> / 2000</div>
-      <div class="confirmation">
-        <input id="confirmWrite" type="checkbox">
-        <label for="confirmWrite">I confirm this is a disposable Lab 01 bridge-state write.</label>
+    <section class="section">
+      <h3>Live channel</h3>
+      <div class="panel">
+        <label>Live bridge table URL<input id="liveTable" type="url" spellcheck="false"></label>
+        <div class="field-grid two">
+          <label>Channel ID<input id="channelId" type="text" spellcheck="false"></label>
+          <label>Poll interval (ms)<input id="pollMs" type="number" min="500" max="60000" step="100"></label>
+        </div>
+        <div class="actions">
+          <button id="pollToggle" type="button" class="good">Start live polling</button>
+          <button id="pollNow" type="button" class="secondary">Poll now</button>
+        </div>
+        <div class="live-pill"><span id="liveDot" class="live-dot"></span><span id="liveText">Stopped</span></div>
+        <div id="currentMessage" class="message-preview">No live message loaded.</div>
+        <div id="pollStatus" class="status">Polling is stopped.</div>
       </div>
-      <div class="actions">
-        <button id="readButton" type="button" class="secondary">Read current bridge state</button>
-        <button id="writeButton" type="button" disabled>Write, re-query and verify</button>
-      </div>
-      <div id="writeStatus" class="status info">No bridge write attempted.</div>
     </section>
 
-    <section class="card">
-      <h2>5. Verified bridge state</h2>
-      <dl class="kv">
-        <div><dt>Message</dt><dd id="verifiedMessage" class="message-box">Not loaded</dd></div>
-        <div><dt>Version</dt><dd id="verifiedVersion">—</dd></div>
-        <div><dt>Updated by</dt><dd id="verifiedBy">—</dd></div>
-        <div><dt>Updated at</dt><dd id="verifiedAt">—</dd></div>
-        <div><dt>Write operation</dt><dd id="verifiedOperation">—</dd></div>
-      </dl>
-      <pre id="diagnostics">No diagnostics yet.</pre>
+    <section class="section">
+      <h3>Local visual override</h3>
+      <div class="panel">
+        <label>Plasma scroller message<textarea id="manualMessage" rows="3"></textarea></label>
+        <div class="field-grid two">
+          <label>Scroll speed<input id="manualSpeed" type="number" min="20" max="600" step="5"></label>
+          <label>Plasma warp<input id="manualAmplitude" type="number" min="0" max="250" step="1"></label>
+          <label>Plasma density<input id="manualFrequency" type="number" min="0.001" max="0.08" step="0.001"></label>
+          <label>Font size (px)<input id="manualFontSize" type="number" min="28" max="220" step="2" value="120"></label>
+          <label>Palette
+            <select id="manualPalette">
+              <option value="neon">Neon spectrum</option>
+              <option value="cyan">Electric cyan</option>
+              <option value="phosphor">Phosphor green</option>
+              <option value="sunset">Sunset plasma</option>
+              <option value="magenta">Magenta pulse</option>
+              <option value="rainbow">Rainbow cycle</option>
+            </select>
+          </label>
+        </div>
+        <div class="actions"><button id="applyVisual" type="button" class="secondary">Apply local preview</button></div>
+      </div>
     </section>
-  </main>
 
-  <script src="config.js?v=1.0.2"></script>
-  <script src="app.js?v=1.0.2"></script>
+    <section class="section">
+      <h3>Send a value to Layer B</h3>
+      <div class="panel">
+        <label>Persistence mode
+          <select id="targetMode">
+            <option value="direct">Direct FeatureServer attribute</option>
+            <option value="bridge">Bridge-table popup state</option>
+          </select>
+        </label>
+
+        <div id="directTargetControls">
+          <label>Target feature layer URL<input id="targetService" type="url" spellcheck="false"></label>
+          <div class="field-grid two">
+            <label>Target Object ID<input id="targetOid" type="number" step="1"></label>
+            <label>Object ID field<input id="targetOidField" type="text" spellcheck="false" placeholder="Auto-detect"></label>
+          </div>
+          <label>Editable target field<select id="targetField" disabled><option>Load the target feature first</option></select></label>
+        </div>
+
+        <div id="bridgeTargetControls">
+          <label>Bridge table URL<input id="targetBridgeTable" type="url" spellcheck="false"></label>
+          <div class="field-grid two">
+            <label>Logical layer key<input id="targetLayerKey" type="text" spellcheck="false"></label>
+            <label>Feature key<input id="targetFeatureKey" type="text" spellcheck="false"></label>
+            <label>Feature key field<input id="targetFeatureKeyField" type="text" spellcheck="false"></label>
+            <label>Popup display field name<input id="targetBridgeDisplayField" type="text" spellcheck="false"></label>
+          </div>
+        </div>
+
+        <div class="actions"><button id="loadTarget" type="button" class="secondary">Load target</button></div>
+        <label>New value<textarea id="targetValue" rows="3" disabled></textarea></label>
+        <div class="checkbox-row">
+          <input id="confirmTarget" type="checkbox">
+          <label id="confirmTargetLabel" for="confirmTarget">I confirm that this is an intended Layer B persistent change.</label>
+        </div>
+        <div class="actions"><button id="applyTarget" type="button" class="warn" disabled>Apply update and verify</button></div>
+        <div id="targetStatus" class="status">Target has not been loaded.</div>
+      </div>
+    </section>
+  </aside>
+
+  <script src="config.js?v=2.0.0"></script>
+  <script src="common.js?v=2.0.0"></script>
+  <script src="arcgis-rest.js?v=2.0.0"></script>
+  <script src="auth.js?v=2.0.0"></script>
+  <script src="scroller.js?v=2.0.0"></script>
+  <script src="online-bridge.js?v=2.0.0"></script>
 </body>
 </html>

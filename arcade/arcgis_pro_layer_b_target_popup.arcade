@@ -1,0 +1,62 @@
+// A - ArcGIS Pro Layer B target popup
+// ArcGIS Pro 3.5.3, bridge mode
+
+var APP_ROOT = "https://frakntoastr.github.io/arcgis-online-live-bridge/";
+var CLIENT_ID = "2i8ErWnjyQES93El";
+var PORTAL_URL = "https://www.arcgis.com";
+var LIVE_TABLE_URL = "https://services.arcgis.com/BzylpWnjWP0tW4nL/arcgis/rest/services/Popup_Live_Bridge/FeatureServer/0";
+var POLL_INTERVAL_MS = 1000;
+
+var TARGET_MODE = "bridge";
+var TARGET_SERVICE_URL = "https://services.arcgis.com/BzylpWnjWP0tW4nL/arcgis/rest/services/SID_2026_WSL1/FeatureServer/0";
+var TARGET_DISPLAY_FIELD = "popup_message";
+var TARGET_LAYER_KEY = "SID_2026_ANCHOR_MULTIPATCH";
+var TARGET_KEY_FIELD = "bridge_key";
+
+Expects($feature, "*");
+
+function CleanGuid(value) {
+    var output = Upper(Trim(Text(DefaultValue(value, ""))));
+    output = Replace(output, "{", "");
+    output = Replace(output, "}", "");
+    return output;
+}
+
+var featureSchema = Schema($feature);
+var oidField = featureSchema.objectIdField;
+var oidValue = IIf(!IsEmpty(oidField) && HasValue($feature, oidField), $feature[oidField], null);
+var keyField = TARGET_KEY_FIELD;
+var keyValue = "";
+
+if (HasValue($feature, TARGET_KEY_FIELD)) {
+    keyValue = CleanGuid($feature[TARGET_KEY_FIELD]);
+}
+if (IsEmpty(keyValue) && HasValue($feature, "GlobalID")) {
+    keyField = "GlobalID";
+    keyValue = CleanGuid($feature.GlobalID);
+}
+if (IsEmpty(keyValue) && !IsEmpty(oidValue)) {
+    keyField = oidField;
+    keyValue = Text(oidValue);
+}
+
+var queryParameters = {
+    targetOid: IIf(IsEmpty(oidValue), "", Text(oidValue)),
+    targetOidField: Text(oidField),
+    clientId: CLIENT_ID,
+    portal: PORTAL_URL,
+    targetService: TARGET_SERVICE_URL,
+    targetField: TARGET_DISPLAY_FIELD,
+    liveTable: LIVE_TABLE_URL,
+    targetMode: TARGET_MODE,
+    targetLayerKey: TARGET_LAYER_KEY,
+    targetKey: keyValue,
+    targetKeyField: keyField,
+    pollMs: Text(POLL_INTERVAL_MS),
+    source: "ArcGIS-Pro-Layer-B",
+    build: "200"
+};
+
+var appSource = APP_ROOT + "target-popup.html?" + UrlEncode(queryParameters);
+var html = "<iframe src='" + appSource + "' style='display:block;box-sizing:border-box;width:100%;height:560px;background:#07111f;border:3px solid #a78bfa;border-radius:10px;'>ArcGIS Pro Live Bridge receiver</iframe>";
+return { type: "text", text: html };

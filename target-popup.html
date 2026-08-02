@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ArcGIS Pro Live Bridge Receiver</title>
+  <link rel="stylesheet" href="styles.css?v=2.0.0">
+  <style>
+    .receiver-stage{position:relative;min-height:240px;display:grid;place-items:center;overflow:hidden;border:1px solid #315b78;border-radius:13px;background:radial-gradient(circle at 50% 30%,rgba(56,189,248,.18),transparent 42%),linear-gradient(145deg,#061324,#17072c)}
+    .receiver-value{position:relative;z-index:1;max-width:92%;padding:24px;color:white;font-size:clamp(28px,7vw,56px);font-weight:950;line-height:1.05;text-align:center;overflow-wrap:anywhere;text-shadow:0 0 12px #38bdf8,0 0 35px rgba(167,139,250,.7);transition:transform .28s ease,filter .28s ease,opacity .28s ease}
+    .receiver-value.changed{transform:scale(1.08);filter:brightness(1.6);opacity:.84}
+  </style>
+</head>
+<body>
+  <main class="app-shell compact-popup">
+    <div class="build">ARCGIS PRO LIVE BRIDGE</div>
+    <div class="receiver-stage"><div id="receiverValue" class="receiver-value">Waiting for the popup message…</div></div>
+    <div id="receiverStatus" class="status">Receiver has not started.</div>
+    <section class="section"><div id="authHost"></div></section>
+
+    <div class="hidden" aria-hidden="true">
+      <select id="targetMode"><option value="direct">direct</option><option value="bridge">bridge</option></select>
+      <div id="directTargetFields"><input id="targetService"><input id="targetField"><input id="targetOid"><input id="targetOidField"></div>
+      <div id="bridgeTargetFields"><input id="liveTable"><input id="targetLayerKey"><input id="targetKey"><input id="targetKeyField"><input id="bridgeDisplayField"></div>
+      <input id="pollMs"><button id="receiverToggle"></button><button id="receiverNow"></button><dl id="receiverDetails"></dl>
+    </div>
+  </main>
+
+  <script src="config.js?v=2.0.0"></script>
+  <script src="common.js?v=2.0.0"></script>
+  <script src="arcgis-rest.js?v=2.0.0"></script>
+  <script src="auth.js?v=2.0.0"></script>
+  <script src="target-popup.js?v=2.0.0"></script>
+</body>
+</html>

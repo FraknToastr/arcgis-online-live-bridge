@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ArcGIS Online Live Bridge — Lab 01</title>
+  <link rel="stylesheet" href="styles.css?v=1.0.0">
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <div class="eyebrow">ARCGIS ONLINE LIVE BRIDGE</div>
+      <h1>Lab 01 — popup to external app and back</h1>
+      <p>This page receives selected-feature text from an ArcGIS Online popup, then writes a verified return message to <code>Popup_Live_Bridge</code>.</p>
+      <div class="build" id="buildLabel"></div>
+    </header>
+
+    <section class="card">
+      <h2>1. Deployment check</h2>
+      <dl class="kv">
+        <div><dt>Current page</dt><dd id="currentPage"></dd></div>
+        <div><dt>OAuth redirect URI</dt><dd id="redirectUri"></dd></div>
+        <div><dt>OAuth client ID</dt><dd id="clientId"></dd></div>
+      </dl>
+      <p class="note">The exact OAuth redirect URI shown above must be registered against the ArcGIS Online test application.</p>
+    </section>
+
+    <section class="card">
+      <h2>2. Received from the ArcGIS Online popup</h2>
+      <div id="contextStatus" class="status info">Waiting for popup context.</div>
+      <dl class="kv context-grid">
+        <div><dt>Popup text</dt><dd id="popupText" class="message-box">—</dd></div>
+        <div><dt>Object ID</dt><dd id="objectId">—</dd></div>
+        <div><dt>Feature key field</dt><dd id="featureKeyField">—</dd></div>
+        <div><dt>Feature key</dt><dd id="featureKey">—</dd></div>
+        <div><dt>Bridge state ID</dt><dd id="stateId">—</dd></div>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>3. ArcGIS sign-in</h2>
+      <div class="actions">
+        <button id="signInButton" type="button">Sign in to ArcGIS Online</button>
+        <button id="signOutButton" type="button" class="secondary">Forget session token</button>
+      </div>
+      <div id="authStatus" class="status info">Not signed in.</div>
+    </section>
+
+    <section class="card">
+      <h2>4. Send text back to the popup</h2>
+      <label for="returnMessage">Return message</label>
+      <textarea id="returnMessage" rows="5" maxlength="2000" placeholder="Enter a message that the ArcGIS Online popup should read from the bridge table."></textarea>
+      <div class="counter"><span id="messageCount">0</span> / 2000</div>
+      <div class="confirmation">
+        <input id="confirmWrite" type="checkbox">
+        <label for="confirmWrite">I confirm this is a disposable Lab 01 bridge-state write.</label>
+      </div>
+      <div class="actions">
+        <button id="readButton" type="button" class="secondary">Read current bridge state</button>
+        <button id="writeButton" type="button" disabled>Write, re-query and verify</button>
+      </div>
+      <div id="writeStatus" class="status info">No bridge write attempted.</div>
+    </section>
+
+    <section class="card">
+      <h2>5. Verified bridge state</h2>
+      <dl class="kv">
+        <div><dt>Message</dt><dd id="verifiedMessage" class="message-box">Not loaded</dd></div>
+        <div><dt>Version</dt><dd id="verifiedVersion">—</dd></div>
+        <div><dt>Updated by</dt><dd id="verifiedBy">—</dd></div>
+        <div><dt>Updated at</dt><dd id="verifiedAt">—</dd></div>
+        <div><dt>Write operation</dt><dd id="verifiedOperation">—</dd></div>
+      </dl>
+      <pre id="diagnostics">No diagnostics yet.</pre>
+    </section>
+  </main>
+
+  <script src="config.js?v=1.0.0"></script>
+  <script src="app.js?v=1.0.0"></script>
+</body>
+</html>
